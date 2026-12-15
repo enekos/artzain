@@ -134,7 +134,7 @@ live_period = 5                        # seconds between liveness probes
 live_failures = 3                      # consecutive liveness fails that restart
 user = "www-data"                      # drop to this user before exec (Unix only)
 group = "www-data"                     # drop to this group before exec (default: user's primary group; needs `user`)
-limits = { open_files = 65536, memory_mb = 512 }  # per-process rlimits (Unix only)
+limits = { open_files = 65536, memory_mb = 512 }  # per-process rlimits (Unix only); memory_mb is RLIMIT_DATA
 ```
 
 **Orphan reclamation.** If a previous `artzain up` died without teardown

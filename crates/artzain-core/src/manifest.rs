@@ -135,7 +135,10 @@ pub struct Check {
 pub struct Limits {
     /// Maximum number of open file descriptors (`RLIMIT_NOFILE`).
     pub open_files: Option<u64>,
-    /// Maximum virtual memory in MiB (`RLIMIT_AS`).
+    /// Maximum data memory in MiB (`RLIMIT_DATA`): heap and private writable
+    /// mappings. Not `RLIMIT_AS`, which counts address space glibc reserves
+    /// but never touches (64 MiB per malloc arena) and aborts allocations
+    /// while resident memory is still small.
     pub memory_mb: Option<u64>,
 }
 

@@ -1281,7 +1281,7 @@ live_failures = 2
 
 #[tokio::test]
 async fn resource_limits() {
-    // RLIMIT_AS (memory_mb) is not portable; only set it on Linux.
+    // RLIMIT_DATA (memory_mb) is only read back on Linux, via /proc.
     let limits = if cfg!(target_os = "linux") {
         r#"limits = { open_files = 64, memory_mb = 128 }"#
     } else {
@@ -1324,6 +1324,14 @@ live_failures = 2
         assert!(
             body.contains("open_files=64"),
             "RLIMIT_NOFILE should be 64: {body}"
+        );
+        assert!(
+            body.contains(&format!("data={}", 128 * 1024 * 1024)),
+            "memory_mb should set RLIMIT_DATA: {body}"
+        );
+        assert!(
+            body.contains("address_space=unlimited"),
+            "memory_mb must leave RLIMIT_AS alone: {body}"
         );
     }
 
