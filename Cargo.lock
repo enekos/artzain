@@ -69,7 +69,7 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
 name = "artzain"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "artzain-core",
@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "artzain-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "libc",
@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "artzain-fixture"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "libc",
  "tokio",
