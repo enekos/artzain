@@ -23,7 +23,7 @@ mod state;
 mod sys;
 
 pub use manifest::Manifest;
-pub use process::sanitize_line;
+pub use process::{color_enabled, sanitize_line};
 pub use reconcile::{
     Reconciler, STOP_GRACE, UpOptions, reclaim_orphans, run_until, select_apps, up,
 };

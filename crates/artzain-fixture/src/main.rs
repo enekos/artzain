@@ -11,7 +11,7 @@
 //!
 //! The fixture also exposes `/__env` so tests can assert on the environment
 //! artzain injected, `/__id` to assert on uid/gid after a privilege drop, and
-//! `/__limits` to assert on applied `RLIMIT_NOFILE` / `RLIMIT_AS`.
+//! `/__limits` to assert on applied `RLIMIT_NOFILE` / `RLIMIT_DATA`.
 
 #![allow(unsafe_code, reason = "test fixture reports its uid/gid via libc")]
 
@@ -149,7 +149,8 @@ fn id_json() -> String {
 fn limits_json() -> String {
     let open_files = read_proc_limit("Max open files");
     let address_space = read_proc_limit("Max address space");
-    format!("open_files={}\naddress_space={}", open_files, address_space)
+    let data = read_proc_limit("Max data size");
+    format!("open_files={open_files}\naddress_space={address_space}\ndata={data}")
 }
 
 fn read_proc_limit(label: &str) -> String {

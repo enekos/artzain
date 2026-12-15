@@ -182,7 +182,7 @@ pub fn drop_privileges_before_exec(
             set_rlimit(libc::RLIMIT_NOFILE, n)?;
         }
         if let Some(bytes) = memory {
-            set_rlimit(libc::RLIMIT_AS, bytes)?;
+            set_rlimit(libc::RLIMIT_DATA, bytes)?;
         }
         if let Some(gid) = gid {
             clear_supplementary_groups()?;

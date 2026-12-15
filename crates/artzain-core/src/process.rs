@@ -1,5 +1,6 @@
 //! Low-level process control: spawn a single app instance in its own process
-//! group, stream its logs with a colored `[app/replica]` prefix, and signal /
+//! group, stream its logs with an `[app/replica]` prefix (colored on a
+//! terminal), and signal /
 //! reap it. Lifted in spirit from laino's supervisor, narrowed to one instance
 //! — the reconciler owns the fleet.
 
@@ -7,8 +8,10 @@ use crate::manifest::Limits;
 use crate::paths::{open_private_log_file, open_private_log_file_sync};
 use crate::sys;
 use std::collections::BTreeMap;
+use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::OnceLock;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::mpsc;
@@ -26,9 +29,39 @@ pub fn color_for(app: &str) -> &'static str {
     PALETTE[sum % PALETTE.len()]
 }
 
-fn tag(app: &str, replica: u32, color: &str) -> String {
-    let label = format!("{app}/{replica}");
-    format!("\x1b[{color}m[{label:<14}]\x1b[0m")
+/// Whether artzain's own output may carry ANSI colors: only when both stdout
+/// and stderr are terminals and `NO_COLOR` is unset or empty. Under systemd
+/// the streams go to journald, where escapes are noise in every line.
+pub fn color_enabled() -> bool {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    *ENABLED.get_or_init(|| {
+        let no_color = std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
+        !no_color && std::io::stdout().is_terminal() && std::io::stderr().is_terminal()
+    })
+}
+
+fn tag(app: &str, replica: u32, color: Option<&str>) -> String {
+    let label = format!("[{:<14}]", format!("{app}/{replica}"));
+    match color {
+        Some(color) => format!("\x1b[{color}m{label}\x1b[0m"),
+        None => label,
+    }
+}
+
+/// Write one prefixed line with a single `write_all`. `eprintln!` on the
+/// unbuffered stderr issues one write per format fragment, so another
+/// thread's log line could land between the prefix and the text.
+fn emit(tag: &str, line: &str, to_stderr: bool) {
+    let mut out = String::with_capacity(tag.len() + line.len() + 2);
+    out.push_str(tag);
+    out.push(' ');
+    out.push_str(line);
+    out.push('\n');
+    let _ = if to_stderr {
+        std::io::stderr().lock().write_all(out.as_bytes())
+    } else {
+        std::io::stdout().lock().write_all(out.as_bytes())
+    };
 }
 
 /// Replace terminal control characters (ANSI escapes, `\r`, backspace, …)
@@ -101,9 +134,9 @@ pub struct Handle {
 /// first), in its own process group so we can signal the whole tree at
 /// teardown. On Unix, `pre_exec` drops privileges and applies resource limits
 /// before the binary image is replaced. Logs are streamed on background tasks
-/// with a colored prefix.
+/// with an `[app/replica]` prefix.
 pub fn spawn(s: &Spawn) -> anyhow::Result<Handle> {
-    let color = color_for(s.app);
+    let color = color_enabled().then(|| color_for(s.app));
     let tag = tag(s.app, s.replica, color);
 
     let mut cmd = Command::new(s.bin);
@@ -225,11 +258,7 @@ async fn pump<R: AsyncBufRead + Unpin>(
 ) {
     while let Some(line) = read_bounded_line(&mut reader).await {
         let line = sanitize_line(&line);
-        if to_stderr {
-            eprintln!("{tag} {line}");
-        } else {
-            println!("{tag} {line}");
-        }
+        emit(&tag, &line, to_stderr);
         if let Some(tx) = &tx {
             let _ = tx.send(line).await;
         }
@@ -344,6 +373,12 @@ mod tests {
     #[test]
     fn sanitize_neutralises_terminal_control() {
         assert_eq!(sanitize_line("a\x1b[2Jb\tc\r\x08"), "a?[2Jb\tc??");
+    }
+
+    #[test]
+    fn tag_is_plain_without_color() {
+        assert_eq!(tag("web", 0, None), "[web/0         ]");
+        assert_eq!(tag("web", 1, Some("36")), "\x1b[36m[web/1         ]\x1b[0m");
         assert_eq!(sanitize_line("naïve ✓"), "naïve ✓");
     }
 }
