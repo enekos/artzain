@@ -9,7 +9,7 @@ members = [
 [workspace.package]
 version = "1.1.0"
 edition = "2024"
-rust-version = "1.100"
+rust-version = "1.101"
 license = "MIT"
 repository = "https://github.com/enekos/artzain"
 authors = ["Eneko Sarasola"]
